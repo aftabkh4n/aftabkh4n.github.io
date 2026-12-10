@@ -18,7 +18,25 @@
     .field-row { margin-bottom: 1rem; }
     .field-row label { display: block; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; font-weight: 600; }
     .field-row input, .field-row select, .field-row textarea { width: 100%; }
-    .field-row textarea { height: 100px; }
+    .field-row textarea { height: 170px; padding-bottom: 2rem; }
+    .field-wrap { position: relative; }
+    .field-wrap input { padding-right: 9.5rem; }
+    .field-count {
+      position: absolute; right: 0.7rem; bottom: 0.55rem;
+      font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--dim);
+      pointer-events: none; background: var(--well-solid); padding: 0.05rem 0.35rem; border-radius: 6px;
+    }
+    .field-wrap input + .field-count { bottom: 50%; transform: translateY(50%); }
+    .field-count.near { color: var(--amber); }
+    .field-count.over { color: var(--rose); }
+    .qr-canvas-wrap { max-width: 100%; }
+    #qr-div canvas, #qr-div img { max-width: 100%; height: auto; }
+    .too-long {
+      margin-top: 0.75rem; padding: 0.9rem 1rem; border-radius: var(--r);
+      border: 1px solid rgba(246, 193, 119, 0.35); background: rgba(246, 193, 119, 0.08);
+      color: var(--text); font-size: 0.9rem; line-height: 1.6;
+    }
+    .too-long button { margin-top: 0.6rem; }
     .tabs { display: flex; gap: 0.4rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
     .tab { padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: inherit; }
     .tab.active { background: var(--blue); color: #000; border-color: var(--blue); }
@@ -58,8 +76,8 @@
     <div class="qr-controls">
       <div id="input-fields">
         <div class="field-row">
-          <label>URL</label>
-          <input type="text" id="main-input" placeholder="https://example.com" />
+          <label for="main-input">URL</label>
+          <div class="field-wrap"><input type="text" id="main-input" placeholder="https://example.com" /><span class="field-count" id="field-count" aria-live="polite"></span></div>
         </div>
       </div>
 
@@ -91,7 +109,11 @@
         <button class="btn-danger" onclick="clearAll()">Clear</button>
       </div>
 
-      <div class="status" id="status"></div>
+      <div class="status" id="status" role="status"></div>
+      <div class="too-long" id="too-long" hidden>
+        <p id="too-long-msg"></p>
+        <button type="button" class="btn-primary" id="split-btn">Create the QR codes</button>
+      </div>
     </div>
 
     <div class="qr-preview">
@@ -133,7 +155,7 @@
       </div>
       <div class="faq-item">
         <h4>What is the maximum amount of data a QR code can store?</h4>
-        <p>A QR code can store up to 4,296 alphanumeric characters. Shorter content produces a simpler QR code that is easier to scan. Keep URLs short for the most reliable results.</p>
+        <p>One QR code holds up to 2,950 bytes of text in this tool. Plain English letters take one byte each, while accented letters, other alphabets and emoji take two to four. The counter in the text box shows how close you are. Longer text, such as a whole AI conversation, is split across several numbered QR codes with <a href="/tools/text-to-barcode/">Text to Barcode</a>, which this page opens for you in one click.</p>
       </div>
       <div class="faq-item">
         <h4>Is my data safe?</h4>
@@ -154,7 +176,7 @@
   </div>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
+<script id="bwip-script" async src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js-min.js"></script>
 <script>
   let currentType = 'url';
   let qrInstance = null;
@@ -202,15 +224,18 @@
     const config = typeConfigs[type];
     const container = document.getElementById('input-fields');
     container.innerHTML = config.fields.map(f => {
+      const count = f.id === 'main-input' ? '<span class="field-count" id="field-count" aria-live="polite"></span>' : '';
       if (f.type === 'textarea') {
-        return '<div class="field-row"><label>' + f.label + '</label><textarea id="' + f.id + '" placeholder="' + f.placeholder + '"></textarea></div>';
+        return '<div class="field-row"><label for="' + f.id + '">' + f.label + '</label><div class="field-wrap"><textarea id="' + f.id + '" placeholder="' + f.placeholder + '"></textarea>' + count + '</div></div>';
       } else if (f.type === 'select') {
         return '<div class="field-row"><label>' + f.label + '</label><select id="' + f.id + '">' + f.options.map(o => '<option>' + o + '</option>').join('') + '</select></div>';
       } else {
-        return '<div class="field-row"><label>' + f.label + '</label><input type="text" id="' + f.id + '" placeholder="' + f.placeholder + '" /></div>';
+        if (count) return '<div class="field-row"><label for="' + f.id + '">' + f.label + '</label><div class="field-wrap"><input type="text" id="' + f.id + '" placeholder="' + f.placeholder + '" />' + count + '</div></div>';
+        return '<div class="field-row"><label for="' + f.id + '">' + f.label + '</label><input type="text" id="' + f.id + '" placeholder="' + f.placeholder + '" /></div>';
       }
     }).join('');
     clearQR();
+    updateCount();
   }
 
   function updateSize() {
@@ -223,7 +248,124 @@
     div.style.display = 'none';
     document.getElementById('placeholder').style.display = 'flex';
     document.getElementById('status').textContent = '';
+    document.getElementById('too-long').hidden = true;
     qrInstance = null;
+  }
+
+  // One QR code holds at most this many bytes of text (measured with
+  // bwip-js 4.11.4 at each error-correction level, rounded down). Higher levels survive more
+  // damage, so use the strongest level the text fits in.
+  const LEVELS = [['H', 1270], ['Q', 1660], ['M', 2328], ['L', 2950]];
+  const MAX_BYTES = 2950;
+
+  function utf8Length(s) {
+    let n = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c < 0x80) n += 1;
+      else if (c < 0x800) n += 2;
+      else if (c >= 0xD800 && c <= 0xDBFF) { n += 4; i++; }
+      else n += 3;
+    }
+    return n;
+  }
+
+  // Same splitting rule as Text to Barcode at its "Most data" QR setting,
+  // so the number of codes promised here matches what that page creates.
+  function countParts(text, maxBytes) {
+    const seg = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+    const units = seg ? Array.from(seg.segment(text), x => x.segment) : Array.from(text);
+    let parts = 0, curBytes = 0, curLen = 0, breakLen = -1, breakBytes = 0, cur = '';
+    for (const u of units) {
+      const ub = utf8Length(u);
+      if (curBytes + ub > maxBytes && cur) {
+        parts++;
+        if (breakLen > 0 && breakBytes >= curBytes * 0.8) { cur = cur.slice(breakLen); curBytes -= breakBytes; }
+        else { cur = ''; curBytes = 0; }
+        breakLen = -1; breakBytes = 0;
+      }
+      cur += u; curBytes += ub;
+      if (/\s/.test(u)) { breakLen = cur.length; breakBytes = curBytes; }
+    }
+    return parts + (cur ? 1 : 0);
+  }
+
+  function updateCount() {
+    const counter = document.getElementById('field-count');
+    const input = document.getElementById('main-input');
+    if (!counter || !input) return;
+    const text = input.value;
+    const bytes = utf8Length(currentType === 'text' ? text.trim() : text);
+    counter.textContent = text.length.toLocaleString() + ' chars · ' + bytes.toLocaleString() + ' / ' + MAX_BYTES.toLocaleString() + ' bytes';
+    counter.classList.toggle('over', bytes > MAX_BYTES);
+    counter.classList.toggle('near', bytes > MAX_BYTES * 0.85 && bytes <= MAX_BYTES);
+  }
+
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'main-input') updateCount(); });
+
+  function showTooLong(content) {
+    const bytes = utf8Length(content);
+    const panel = document.getElementById('too-long');
+    if (currentType === 'text') {
+      const n = countParts(content, 2900);
+      document.getElementById('too-long-msg').textContent = 'Your text is ' + bytes.toLocaleString() + ' bytes. One QR code holds up to ' +
+        MAX_BYTES.toLocaleString() + ', so it needs to be split across ' + n + ' QR codes that you scan in order.';
+      const btn = document.getElementById('split-btn');
+      btn.textContent = 'Create ' + n + ' QR codes';
+      btn.hidden = false;
+    } else {
+      document.getElementById('too-long-msg').textContent = 'This is ' + bytes.toLocaleString() + ' bytes, more than the ' +
+        MAX_BYTES.toLocaleString() + ' that fit in one QR code. Shorten it and try again.';
+      document.getElementById('split-btn').hidden = true;
+    }
+    panel.hidden = false;
+  }
+
+  document.getElementById('split-btn').addEventListener('click', () => {
+    const text = typeConfigs.text.build();
+    try {
+      sessionStorage.setItem('devtoolbox.handoff', JSON.stringify({ text: text, type: 'qrcode', density: 2 }));
+      location.href = '/tools/text-to-barcode/';
+    } catch (e) {
+      location.href = '/tools/text-to-barcode/';
+    }
+  });
+
+  function hex(input) { return input.replace('#', '').toUpperCase(); }
+
+  // Draws the QR code one pixel per square, then scales it up by a whole
+  // number so squares stay sharp, with the standard 4-square quiet zone.
+  function renderQR(content, level, size) {
+    const raw = document.createElement('canvas');
+    window.bwipjs.toCanvas(raw, {
+      bcid: 'qrcode', text: content, eclevel: level, scale: 1,
+      barcolor: hex(document.getElementById('dark-color').value),
+      backgroundcolor: hex(document.getElementById('light-color').value)
+    });
+    // bwip-js may draw each module as more than one pixel. The finder square
+    // in the corner is always 7 modules wide, so measure it.
+    const row = raw.getContext('2d').getImageData(0, 0, raw.width, 1).data;
+    const first = [row[0], row[1], row[2]];
+    let run = 0;
+    for (let x = 0; x < raw.width; x++) {
+      const i = x * 4;
+      if (Math.abs(row[i] - first[0]) + Math.abs(row[i + 1] - first[1]) + Math.abs(row[i + 2] - first[2]) > 60 || row[i + 3] < 128) break;
+      run++;
+    }
+    const px = Math.max(1, Math.round(run / 7));
+    const modules = Math.round(raw.width / px);
+    const total = modules + 8;
+    const k = Math.max(4, Math.floor(size / total));
+    const out = document.createElement('canvas');
+    out.width = out.height = total * k;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = document.getElementById('light-color').value;
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(raw, 4 * k, 4 * k, modules * k, modules * k);
+    out.setAttribute('role', 'img');
+    out.setAttribute('aria-label', 'QR code');
+    return { canvas: out, raised: out.width > size * 1.15 };
   }
 
   function generate() {
@@ -232,34 +374,50 @@
 
     if (!content) {
       clearQR();
+      status.textContent = 'Enter something to turn into a QR code first.';
+      status.className = 'status err';
       return;
     }
 
-    const size = parseInt(document.getElementById('size').value);
-    const darkColor = document.getElementById('dark-color').value;
-    const lightColor = document.getElementById('light-color').value;
-    const div = document.getElementById('qr-div');
-
-    div.innerHTML = '';
-    div.style.display = 'block';
-    document.getElementById('placeholder').style.display = 'none';
-
-    try {
-      qrInstance = new QRCode(div, {
-        text: content,
-        width: size,
-        height: size,
-        colorDark: darkColor,
-        colorLight: lightColor,
-        correctLevel: QRCode.CorrectLevel.H
-      });
-      status.textContent = '✓ QR code generated successfully';
-      status.className = 'status ok';
-    } catch(e) {
-      status.textContent = '✗ Failed: ' + e.message;
-      status.className = 'status err';
+    if (utf8Length(content) > MAX_BYTES) {
       clearQR();
+      showTooLong(content);
+      return;
     }
+
+    if (!window.bwipjs) {
+      status.textContent = 'The QR engine is still loading. Try again in a moment.';
+      status.className = 'status err';
+      return;
+    }
+
+    const size = parseInt(document.getElementById('size').value, 10);
+    const div = document.getElementById('qr-div');
+    document.getElementById('too-long').hidden = true;
+
+    // Use the strongest error correction the content fits in.
+    for (const [level, cap] of LEVELS) {
+      if (utf8Length(content) > cap) continue;
+      let result;
+      try {
+        result = renderQR(content, level, size);
+      } catch (e) {
+        continue;
+      }
+      div.innerHTML = '';
+      div.appendChild(result.canvas);
+      qrInstance = result.canvas;
+      div.style.display = 'block';
+      document.getElementById('placeholder').style.display = 'none';
+      status.textContent = '✓ QR code generated.' + (result.raised
+        ? ' Made larger than ' + size + 'px so every square stays readable.' : '');
+      status.className = 'status ok';
+      return;
+    }
+
+    clearQR();
+    status.textContent = 'This could not be turned into a QR code. Try shorter text.';
+    status.className = 'status err';
   }
 
   function downloadQR() {

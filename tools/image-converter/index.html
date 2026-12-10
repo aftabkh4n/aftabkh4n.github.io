@@ -96,6 +96,7 @@
     }
     .row-actions a.btn-secondary:hover { border-color: var(--line-strong); background: rgba(150, 165, 255, 0.15); }
     .row-actions a[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+    .row-actions .share-btn { min-height: 0; padding: 0.4rem 0.8rem; font-size: 0.82rem; }
     .icon-btn { min-height: 36px; width: 36px; padding: 0; background: transparent; border-color: transparent; color: var(--dim); font-size: 1.1rem; }
     .icon-btn:hover { color: var(--rose); border-color: rgba(255, 122, 144, 0.35); }
 
@@ -714,6 +715,20 @@
           dl.setAttribute('aria-disabled', 'true');
         }
         actions.appendChild(dl);
+        if (item.status === 'done') {
+          var shareFile = shareable(item.out, item.outName);
+          if (shareFile) {
+            var sh = document.createElement('button');
+            sh.type = 'button';
+            sh.className = 'btn-secondary share-btn';
+            sh.textContent = 'Share';
+            sh.setAttribute('aria-label', 'Share ' + item.outName);
+            sh.addEventListener('click', function () {
+              navigator.share({ files: [shareFile], title: item.outName }).catch(function () {});
+            });
+            actions.appendChild(sh);
+          }
+        }
       }
       var rm = document.createElement('button');
       rm.type = 'button';
@@ -729,6 +744,15 @@
       li.appendChild(actions);
       listEl.appendChild(li);
     });
+  }
+
+  // Share a file through the phone or computer share sheet, where supported.
+  function shareable(blob, name) {
+    if (!navigator.canShare || !window.File || !blob) return null;
+    try {
+      var f = new File([blob], name, { type: blob.type });
+      return navigator.canShare({ files: [f] }) ? f : null;
+    } catch (e) { return null; }
   }
 
   setFormat('jpg');

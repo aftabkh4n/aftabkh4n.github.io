@@ -98,6 +98,7 @@
     }
     .code-foot b { color: var(--text); font-weight: 600; }
     .code-foot button { min-height: 34px; padding: 0.35rem 0.8rem; font-size: 0.82rem; }
+    .code-acts { display: inline-flex; gap: 0.4rem; }
 
     @media (max-width: 600px) {
       .setting > .setting-label { min-width: 100%; }
@@ -175,6 +176,7 @@
     <div class="results-bar">
       <p id="summary"></p>
       <div class="toolbar">
+        <button type="button" class="btn-secondary" id="share-all" hidden>Share all</button>
         <button type="button" class="btn-secondary" id="download-all">Download all as ZIP</button>
         <button type="button" class="btn-secondary" id="print">Print</button>
       </div>
@@ -488,7 +490,20 @@
             canvas.toBlob(function (b) { saveBlob(b, fileName(i, parts.length)); }, 'image/png');
           });
           foot.appendChild(info);
-          foot.appendChild(dl);
+          var acts = document.createElement('span');
+          acts.className = 'code-acts';
+          if (CAN_SHARE) {
+            var sh = document.createElement('button');
+            sh.type = 'button';
+            sh.className = 'btn-secondary';
+            sh.textContent = 'Share';
+            sh.addEventListener('click', function () {
+              shareCanvases([canvas], function () { return fileName(i, parts.length); });
+            });
+            acts.appendChild(sh);
+          }
+          acts.appendChild(dl);
+          foot.appendChild(acts);
           li.appendChild(foot);
           list.appendChild(li);
         });
@@ -497,6 +512,7 @@
           parts.length + ' ' + (parts.length === 1 ? 'code' : 'codes') + '</b>.' +
           (parts.length > 1 ? ' Scan them in order and join the text.' : '');
         el('download-all').hidden = parts.length < 2;
+        el('share-all').hidden = !CAN_SHARE || parts.length < 2;
         el('results').hidden = false;
       } catch (err) {
         setStatus('Could not create the barcodes: ' + (err && err.message ? err.message : err));
@@ -556,6 +572,29 @@
       saveBlob(zip, TYPES[state.type].label.toLowerCase().replace(/\s+/g, '-') + '-codes.zip');
       btn.disabled = false;
     });
+  });
+
+  // Share through the phone or computer share sheet, where files can be shared.
+  var CAN_SHARE = (function () {
+    if (!navigator.canShare || !window.File) return false;
+    try { return navigator.canShare({ files: [new File([new Uint8Array([0])], 'a.png', { type: 'image/png' })] }); }
+    catch (e) { return false; }
+  })();
+  function shareCanvases(canvases, nameFor) {
+    Promise.all(canvases.map(function (c, i) {
+      return new Promise(function (resolve) {
+        c.toBlob(function (b) { resolve(new File([b], nameFor(i), { type: 'image/png' })); }, 'image/png');
+      });
+    })).then(function (files) {
+      if (!navigator.canShare({ files: files })) throw new Error('too many');
+      return navigator.share({ files: files, title: TYPES[state.type].label });
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;
+      setStatus('Sharing did not work here. Use Download instead.');
+    });
+  }
+  el('share-all').addEventListener('click', function () {
+    shareCanvases(state.canvases, function (i) { return fileName(i, state.canvases.length); });
   });
 
   function saveBlob(blob, name) {
@@ -647,9 +686,23 @@
   ].join('\n');
 
   // ── engine loading ──
+  // Text handed over from the QR Code Generator: fill in and create at once.
+  var autoCreate = false;
+  try {
+    var handoff = JSON.parse(sessionStorage.getItem('devtoolbox.handoff') || 'null');
+    sessionStorage.removeItem('devtoolbox.handoff');
+    if (handoff && handoff.text) {
+      textEl.value = handoff.text;
+      if (TYPES[handoff.type]) state.type = handoff.type;
+      if (handoff.density >= 0 && handoff.density <= 2) state.density = handoff.density;
+      autoCreate = true;
+    }
+  } catch (e) { /* storage unavailable: nothing to restore */ }
+
   function engineReady() {
     createBtn.disabled = false;
     createBtn.textContent = 'Create barcodes';
+    if (autoCreate) { autoCreate = false; render(); }
   }
   var engine = el('bwip-script');
   if (window.bwipjs) engineReady();

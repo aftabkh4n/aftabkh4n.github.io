@@ -61,6 +61,7 @@ This is the cleaner version of that.
 - QR Code Generator
 - Text to Barcode (QR, Aztec, Data Matrix, PDF417, Code 128)
 - Image Converter (PNG, JPG, WebP, BMP, ICO)
+- Passport Photo Maker (country sizes, background change, KB limit, print sheet)
 - Robots.txt Generator
 
 ---
@@ -120,7 +121,7 @@ cd aftabkh4n.github.io
 
 ## Status
 
-52 tools live at tools.orviak.com. Google Search Console verified and sitemap submitted.
+53 tools live at tools.orviak.com. Google Search Console verified and sitemap submitted.
 
 ---
 
