@@ -59,6 +59,8 @@ This is the cleaner version of that.
 
 ### Other
 - QR Code Generator
+- Text to Barcode (QR, Aztec, Data Matrix, PDF417, Code 128)
+- Image Converter (PNG, JPG, WebP, BMP, ICO)
 - Robots.txt Generator
 
 ---
@@ -118,7 +120,7 @@ cd aftabkh4n.github.io
 
 ## Status
 
-30 tools live. Adding more weekly. Google Search Console verified and sitemap submitted.
+52 tools live at tools.orviak.com. Google Search Console verified and sitemap submitted.
 
 ---
 
