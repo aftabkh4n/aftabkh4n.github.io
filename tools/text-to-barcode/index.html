@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text to Barcode - Turn Long Text into QR Codes | DevToolbox</title>
+  <meta name="description" content="Convert any text into QR codes, Data Matrix, Aztec, PDF417 or Code 128 barcodes. Long text like an AI conversation is split across numbered codes automatically. Free and private." />
+  <link rel="canonical" href="https://tools.orviak.com/tools/text-to-barcode/" />
+  <link rel="stylesheet" href="../../style.css" />
+  <style>
+    .input-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      margin-bottom: 0.5rem;
+    }
+    .input-head label { font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+    .input-head .links { display: flex; gap: 1rem; font-size: 0.875rem; }
+    .link-btn {
+      min-height: 0; padding: 0; border: 0; background: none; color: var(--blue);
+      font-weight: 500; font-size: 0.875rem; cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; text-underline-offset: 3px; transform: none; }
+
+    #text { min-height: 240px; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 0.95rem; }
+
+    .counter {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 1.25rem;
+      margin-top: 0.5rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+    .counter b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .settings {
+      display: grid;
+      gap: 1.1rem;
+      margin-top: 1.25rem;
+      padding: 1.25rem 1.4rem;
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      background: var(--glass);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+    }
+    .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+    .setting > .setting-label { min-width: 9.5rem; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+    .setting .tabs { margin: 0; }
+    .setting .hint { font-size: 0.85rem; color: var(--dim); flex-basis: 100%; }
+
+    .results { margin-top: 1.75rem; }
+    .results-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .results-bar p { color: var(--muted); font-size: 0.95rem; max-width: 60ch; }
+    .results-bar p b { color: var(--text); }
+    .results-bar .toolbar { margin: 0; }
+
+    .codes {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+    .codes.wide { grid-template-columns: 1fr; }
+    .code-card {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      background: rgba(150, 165, 255, 0.04);
+      overflow: hidden;
+    }
+    .code-card canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fff;
+    }
+    .code-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.6rem 0.8rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .code-foot b { color: var(--text); font-weight: 600; }
+    .code-foot button { min-height: 34px; padding: 0.35rem 0.8rem; font-size: 0.82rem; }
+
+    @media (max-width: 600px) {
+      .setting > .setting-label { min-width: 100%; }
+      .setting .tabs { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+      .setting .tab { padding-left: 0.4rem; padding-right: 0.4rem; }
+    }
+
+    /* Print just the codes, two to a page row */
+    @media print {
+      header, footer, .crumbs, .page-subtitle, .input-area, .settings, .create-row,
+      .results-bar .toolbar, .code-foot button, .divider, .content-section, .status { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      body::before { display: none !important; }
+      .container { padding: 0; max-width: none; }
+      .page-title { color: #000; font-size: 16pt; margin-bottom: 4pt; }
+      .results-bar p, .results-bar p b, .code-foot, .code-foot b { color: #000 !important; }
+      .codes { grid-template-columns: repeat(2, 1fr); gap: 12pt; }
+      .codes.wide { grid-template-columns: 1fr; }
+      .code-card { border: 1px solid #ccc; break-inside: avoid; background: #fff; }
+      .code-foot { border-top: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <a href="/" class="logo" aria-label="DevToolbox home"><div class="logo-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 01.359.852L12.982 9.75h7.268a.75.75 0 01.548 1.262l-10.5 11.25a.75.75 0 01-1.272-.71l1.992-7.302H3.268a.75.75 0 01-.548-1.262l10.5-11.25a.75.75 0 01.913-.143z" clip-rule="evenodd" /></svg></div><span class="logo-text">DevToolbox</span></a>
+  <nav class="site-nav" aria-label="Main">
+    <a href="/">All tools</a>
+    <a href="/about.html">About</a>
+    <a href="https://orviak.com">Orviak</a>
+  </nav>
+</header>
+<div class="container">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/">All tools</a><span aria-hidden="true">/</span><span aria-current="page">Text to Barcode</span></nav>
+  <h1 class="page-title">Text to Barcode</h1>
+  <p class="page-subtitle">Turn any text into barcodes, from a short note to a long AI conversation. If the text is too long for one code, it is split across numbered codes that you scan in order.</p>
+
+  <div class="input-area">
+    <div class="input-head">
+      <label for="text">Your text</label>
+      <div class="links">
+        <button type="button" class="link-btn" id="open-file">Open a text file</button>
+        <button type="button" class="link-btn" id="load-sample">Try a sample chat</button>
+      </div>
+    </div>
+    <textarea id="text" spellcheck="false" placeholder="Paste a note, a document, or a whole AI conversation..."></textarea>
+    <input type="file" id="file-input" class="visually-hidden" accept=".txt,.md,.json,.csv,.log,.xml,.html,text/*" tabindex="-1" />
+    <div class="counter" aria-live="polite">
+      <span><b id="count-chars">0</b> characters</span>
+      <span><b id="count-bytes">0</b> bytes</span>
+      <span id="count-parts-wrap"><b id="count-parts">0</b> <span id="count-parts-label">codes needed</span></span>
+    </div>
+  </div>
+
+  <div class="settings" role="group" aria-label="Barcode settings">
+    <div class="setting">
+      <span class="setting-label" id="type-label">Barcode type</span>
+      <div class="tabs" id="type-tabs" role="radiogroup" aria-labelledby="type-label"></div>
+      <p class="hint" id="type-hint"></p>
+    </div>
+    <div class="setting">
+      <span class="setting-label" id="density-label">Data per code</span>
+      <div class="tabs" id="density-tabs" role="radiogroup" aria-labelledby="density-label"></div>
+      <p class="hint" id="density-hint"></p>
+    </div>
+  </div>
+
+  <div class="toolbar create-row">
+    <button type="button" class="btn-primary" id="create" disabled>Loading barcode engine…</button>
+    <button type="button" class="btn-danger" id="clear">Clear</button>
+  </div>
+  <div class="status" id="status" role="status"></div>
+
+  <section class="results" id="results" hidden>
+    <div class="results-bar">
+      <p id="summary"></p>
+      <div class="toolbar">
+        <button type="button" class="btn-secondary" id="download-all">Download all as ZIP</button>
+        <button type="button" class="btn-secondary" id="print">Print</button>
+      </div>
+    </div>
+    <ol class="codes" id="codes"></ol>
+  </section>
+
+  <hr class="divider" />
+  <div class="content-section">
+    <h2>Turn text into barcodes</h2>
+    <p>This tool converts text into scannable barcodes. Paste anything, from a single line to a long AI conversation, choose a barcode type, and download the codes as PNG images or print them. A phone camera or any barcode scanner can read the text back.</p>
+    <p>Every barcode has a limit on how much it can hold. When your text is longer than that, the tool splits it into several codes and labels each one, for example Part 2 of 7. Scan them in order and join the text to get the original back, exactly as you pasted it. Where possible, the split happens at a space or line break so words are not cut in half.</p>
+
+    <h3>How to use it</h3>
+    <ol class="steps">
+      <li>Paste your text, open a text file, or try the sample chat.</li>
+      <li>Choose a barcode type. QR Code works with almost every phone camera.</li>
+      <li>Choose how much data goes in each code. Less data makes codes easier to scan, more data means fewer codes.</li>
+      <li>Click Create barcodes.</li>
+      <li>Download each code, download them all as a ZIP, or print them.</li>
+    </ol>
+
+    <h3>How much text fits in one barcode</h3>
+    <p>Barcodes store bytes, not characters. Plain English letters take one byte each. Accented letters take two, most Asian characters take three, and emoji take four. The counter above shows both numbers so you can see the real size of your text.</p>
+    <p>These are the most each type can hold, measured with the encoder this page uses. The lower figure is for text with emoji or non-English characters, and the higher one is for plain English.</p>
+    <ul>
+      <li><strong>QR Code:</strong> up to about 2,950 bytes. The most widely supported 2D barcode.</li>
+      <li><strong>Aztec:</strong> 1,914 to 2,740 bytes. Used on boarding passes and train tickets, and stays readable when printed small.</li>
+      <li><strong>Data Matrix:</strong> 1,557 to 2,061 bytes. Common on electronic parts and medical labels.</li>
+      <li><strong>PDF417:</strong> 1,078 to 1,602 bytes. A wide, stacked barcode found on driving licences and shipping labels.</li>
+      <li><strong>Code 128:</strong> a classic one-line barcode. It gets very wide very quickly, so this tool keeps it to 80 characters per code, and it only supports plain English characters.</li>
+    </ul>
+    <p>The Most data setting packs each code close to these limits. Codes that full are dense, so show them large on screen or print them at least 8 cm wide. Easy to scan uses much smaller amounts per code, so even an older phone reads them quickly.</p>
+
+    <h3>Putting a long AI conversation into barcodes</h3>
+    <p>A typical chat with an AI assistant runs from 5,000 to 30,000 characters. With QR codes on the Most data setting, that is roughly 2 to 11 codes. With Easy to scan it can be 10 to 60, but each one scans instantly. For printing a paper backup, Most data with QR or Aztec keeps the page count low. For scanning from a screen with a phone, Balanced is a good middle ground.</p>
+
+    <h3>Reading the text back</h3>
+    <p>Open your phone camera or a barcode scanner app and point it at the first code. Copy the text, then scan the next code and paste it directly after the first. Repeat until the last part. The parts join back together with nothing missing and nothing added, because the part labels are printed under each code, not stored inside it.</p>
+
+    <hr class="divider" />
+    <h2>Frequently Asked Questions</h2>
+    <div class="faq">
+      <div class="faq-item">
+        <h4>Is my text uploaded anywhere?</h4>
+        <p>No. The barcodes are drawn in your browser. Your text never leaves your device, which matters when the conversation contains private or work information.</p>
+      </div>
+      <div class="faq-item">
+        <h4>Can my phone scan a code packed with almost 3,000 bytes?</h4>
+        <p>Usually yes, if the code is large and sharp. Show it big on a screen or print it at least 8 cm wide, and hold the phone steady. If a code will not scan, switch to Balanced or Easy to scan. You will get more codes, but each one is far less dense.</p>
+      </div>
+      <div class="faq-item">
+        <h4>Why does the counter show bytes as well as characters?</h4>
+        <p>Barcodes measure capacity in bytes. A message with emoji or non-English text uses more bytes than characters, so it needs more codes than its length suggests. The parts counter always uses bytes, so its number is accurate.</p>
+      </div>
+      <div class="faq-item">
+        <h4>Do these barcodes expire?</h4>
+        <p>No. The text is stored inside the barcode itself, not on a website, so the codes keep working forever and work offline.</p>
+      </div>
+      <div class="faq-item">
+        <h4>Which barcode type should I choose?</h4>
+        <p>Choose QR Code unless you have a reason not to. Every modern phone camera reads it and it holds the most data. Pick Aztec, Data Matrix or PDF417 if a scanner or system you use expects that type, and Code 128 only for short plain text such as product or order numbers.</p>
+      </div>
+      <div class="faq-item">
+        <h4>How is this different from the QR Code Generator?</h4>
+        <p>The <a href="/tools/qr-code-generator/">QR Code Generator</a> is built for links, Wi-Fi details, email addresses and phone numbers in a single code. This tool is built for text of any length, with automatic splitting and five barcode types.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p>DevToolbox is built and maintained by <a href="https://orviak.com">Orviak</a>. Every tool runs in your browser, so nothing you paste is uploaded.</p>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="/">All tools</a>
+      <a href="/about.html">About</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="https://github.com/aftabkh4n/aftabkh4n.github.io">Source on GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+<script id="bwip-script" async src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js-min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // Bytes per code. Measured with bwip-js 4.11.4; every value sits below the
+  // worst case for any UTF-8 text, so a part never fails to encode.
+  var TYPES = {
+    qrcode:     { label: 'QR Code', unit: ['QR code', 'QR codes'],      wide: false, limits: [500, 1200, 2900],
+                  opts: [{ eclevel: 'M' }, { eclevel: 'M' }, { eclevel: 'L' }],
+                  hint: 'Works with every phone camera. Holds the most data.' },
+    azteccode:  { label: 'Aztec', unit: ['Aztec code', 'Aztec codes'],        wide: false, limits: [500, 1000, 1850], opts: [{}, {}, {}],
+                  hint: 'Used on boarding passes and tickets. Stays readable when printed small.' },
+    datamatrix: { label: 'Data Matrix', unit: ['Data Matrix code', 'Data Matrix codes'],  wide: false, limits: [400, 800, 1500], opts: [{}, {}, {}],
+                  hint: 'Common on parts and medical labels. Needs a scanner app on most phones.' },
+    pdf417:     { label: 'PDF417', unit: ['PDF417 code', 'PDF417 codes'],       wide: true,  limits: [300, 600, 1000], opts: [{}, {}, {}],
+                  hint: 'A wide stacked barcode, as on driving licences. Needs a scanner app.' },
+    code128:    { label: 'Code 128', unit: ['Code 128 barcode', 'Code 128 barcodes'],     wide: true,  limits: [30, 50, 80], ascii: true,
+                  opts: [{ includetext: true, height: 14 }, { includetext: true, height: 14 }, { includetext: true, height: 14 }],
+                  hint: 'A classic one-line barcode for short plain text, like order numbers.' }
+  };
+  var DENSITY = ['Easy to scan', 'Balanced', 'Most data'];
+  var MAX_PARTS = 200;
+
+  var state = { type: 'qrcode', density: 1, parts: [], canvases: [] };
+  var el = function (id) { return document.getElementById(id); };
+  var textEl = el('text');
+  var createBtn = el('create');
+
+  // ── settings UI ──
+  function buildTabs(container, entries, onPick) {
+    entries.forEach(function (entry) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tab';
+      b.setAttribute('role', 'radio');
+      b.dataset.value = entry.value;
+      b.textContent = entry.label;
+      b.addEventListener('click', function () { onPick(entry.value); });
+      container.appendChild(b);
+    });
+  }
+  function markTabs(container, value) {
+    container.querySelectorAll('.tab').forEach(function (b) {
+      var on = b.dataset.value === String(value);
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+
+  buildTabs(el('type-tabs'), Object.keys(TYPES).map(function (k) { return { value: k, label: TYPES[k].label }; }), function (v) {
+    state.type = v;
+    refreshSettings();
+  });
+  buildTabs(el('density-tabs'), DENSITY.map(function (label, i) { return { value: String(i), label: label }; }), function (v) {
+    state.density = Number(v);
+    refreshSettings();
+  });
+
+  function limit() { return TYPES[state.type].limits[state.density]; }
+
+  function refreshSettings() {
+    var t = TYPES[state.type];
+    markTabs(el('type-tabs'), state.type);
+    markTabs(el('density-tabs'), state.density);
+    el('type-hint').textContent = t.hint;
+    el('density-hint').textContent = 'Up to ' + limit().toLocaleString() + (t.ascii ? ' characters' : ' bytes') + ' in each ' + t.unit[0] + '.';
+    updateCounter();
+    if (!el('results').hidden) render();
+  }
+
+  // ── text measuring and splitting ──
+  var segmenter = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+  function utf8Length(s) {
+    var n = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 0x80) n += 1;
+      else if (c < 0x800) n += 2;
+      else if (c >= 0xD800 && c <= 0xDBFF) { n += 4; i++; }
+      else n += 3;
+    }
+    return n;
+  }
+
+  function units(text) {
+    if (segmenter) return Array.from(segmenter.segment(text), function (s) { return s.segment; });
+    return Array.from(text);
+  }
+
+  // Splits text into parts of at most maxBytes UTF-8 bytes. Joining the parts
+  // gives back the exact original text. Prefers to break after whitespace.
+  function split(text, maxBytes) {
+    var parts = [];
+    var cur = '', curBytes = 0;
+    var breakLen = -1, breakBytes = 0;
+    units(text).forEach(function (u) {
+      var ub = utf8Length(u);
+      if (curBytes + ub > maxBytes && cur) {
+        if (breakLen > 0 && breakBytes >= curBytes * 0.8) {
+          parts.push(cur.slice(0, breakLen));
+          cur = cur.slice(breakLen);
+          curBytes -= breakBytes;
+        } else {
+          parts.push(cur);
+          cur = '';
+          curBytes = 0;
+        }
+        breakLen = -1;
+        breakBytes = 0;
+      }
+      cur += u;
+      curBytes += ub;
+      if (/\s/.test(u)) { breakLen = cur.length; breakBytes = curBytes; }
+    });
+    if (cur) parts.push(cur);
+    return parts;
+  }
+
+  function isAscii(s) { return /^[\x00-\x7F]*$/.test(s); }
+
+  function updateCounter() {
+    var text = textEl.value;
+    var t = TYPES[state.type];
+    el('count-chars').textContent = text.length.toLocaleString();
+    el('count-bytes').textContent = utf8Length(text).toLocaleString();
+    var n = text ? split(text, limit()).length : 0;
+    el('count-parts').textContent = n.toLocaleString();
+    el('count-parts-label').textContent = (n === 1 ? t.unit[0] : t.unit[1]) + ' needed';
+  }
+
+  var countTimer = null;
+  textEl.addEventListener('input', function () {
+    clearTimeout(countTimer);
+    countTimer = setTimeout(updateCounter, textEl.value.length > 20000 ? 200 : 60);
+  });
+
+  // ── rendering ──
+  function setStatus(msg, ok) {
+    var s = el('status');
+    s.textContent = msg || '';
+    s.className = 'status' + (msg ? (ok ? ' ok' : ' err') : '');
+  }
+
+  // Draws every part at one shared scale so all tiles in a set match.
+  function drawCodes(parts) {
+    var t = TYPES[state.type];
+    var base = Object.assign({ bcid: state.type, scale: 1 }, t.opts[state.density]);
+    var probe = document.createElement('canvas');
+    window.bwipjs.toCanvas(probe, Object.assign({}, base, { text: parts[0] }));
+    var scale = Math.max(2, Math.min(10, Math.round((t.wide ? 900 : 640) / probe.width)));
+    var codes = parts.map(function (part) {
+      var c = document.createElement('canvas');
+      window.bwipjs.toCanvas(c, Object.assign({}, base, { text: part, scale: scale }));
+      return c;
+    });
+    var boxW = Math.max.apply(null, codes.map(function (c) { return c.width; }));
+    var boxH = Math.max.apply(null, codes.map(function (c) { return c.height; }));
+
+    // White frame for the quiet zone, plus a part label outside the data.
+    var pad = Math.round(Math.max(boxW, boxH) * 0.06) + 16;
+    var total = parts.length;
+    var labelH = total > 1 ? Math.round(pad * 0.9) + 16 : 0;
+    var fontPx = Math.max(16, Math.round(pad * 0.55));
+    return codes.map(function (code, i) {
+      var out = document.createElement('canvas');
+      out.width = boxW + pad * 2;
+      out.height = boxH + pad * 2 + labelH;
+      var ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(code, pad + Math.round((boxW - code.width) / 2), pad + Math.round((boxH - code.height) / 2));
+      var label = total > 1 ? 'Part ' + (i + 1) + ' of ' + total : '';
+      if (label) {
+        ctx.fillStyle = '#111827';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 ' + fontPx + 'px "IBM Plex Sans", system-ui, sans-serif';
+        ctx.fillText(label, out.width / 2, boxH + pad + (pad + labelH) / 2);
+      }
+      out.setAttribute('role', 'img');
+      out.setAttribute('aria-label', t.label + (label ? ', ' + label : ''));
+      return out;
+    });
+  }
+
+  function render() {
+    var text = textEl.value;
+    var t = TYPES[state.type];
+    if (!text) { setStatus('Paste or type some text first.'); return; }
+    if (t.ascii && !isAscii(text)) {
+      setStatus('Code 128 only supports plain English letters, numbers and symbols. Use QR Code for emoji or other languages.');
+      return;
+    }
+    var parts = split(text, limit());
+    if (parts.length > MAX_PARTS) {
+      setStatus('That would make ' + parts.length.toLocaleString() + ' codes, more than the ' + MAX_PARTS + ' this page creates at once. Choose Most data, or QR Code, to fit more in each code.');
+      return;
+    }
+    setStatus('');
+    createBtn.disabled = true;
+    createBtn.textContent = 'Creating…';
+
+    // Yield so the button state paints before heavy drawing starts.
+    setTimeout(function () {
+      var list = el('codes');
+      list.innerHTML = '';
+      list.classList.toggle('wide', t.wide);
+      state.parts = parts;
+      state.canvases = [];
+      try {
+        var canvases = drawCodes(parts);
+        parts.forEach(function (part, i) {
+          var canvas = canvases[i];
+          state.canvases.push(canvas);
+          var li = document.createElement('li');
+          li.className = 'code-card';
+          li.appendChild(canvas);
+          var foot = document.createElement('div');
+          foot.className = 'code-foot';
+          var info = document.createElement('span');
+          info.innerHTML = (parts.length > 1 ? '<b>Part ' + (i + 1) + '</b> · ' : '') + utf8Length(part).toLocaleString() + ' bytes';
+          var dl = document.createElement('button');
+          dl.type = 'button';
+          dl.className = 'btn-secondary';
+          dl.textContent = 'Download PNG';
+          dl.addEventListener('click', function () {
+            canvas.toBlob(function (b) { saveBlob(b, fileName(i, parts.length)); }, 'image/png');
+          });
+          foot.appendChild(info);
+          foot.appendChild(dl);
+          li.appendChild(foot);
+          list.appendChild(li);
+        });
+        var bytes = utf8Length(text);
+        el('summary').innerHTML = 'Your text is <b>' + bytes.toLocaleString() + ' bytes</b> and fits in <b>' +
+          parts.length + ' ' + (parts.length === 1 ? 'code' : 'codes') + '</b>.' +
+          (parts.length > 1 ? ' Scan them in order and join the text.' : '');
+        el('download-all').hidden = parts.length < 2;
+        el('results').hidden = false;
+      } catch (err) {
+        setStatus('Could not create the barcodes: ' + (err && err.message ? err.message : err));
+      }
+      createBtn.disabled = false;
+      createBtn.textContent = 'Create barcodes';
+    }, 20);
+  }
+
+  function fileName(i, total) {
+    var base = TYPES[state.type].label.toLowerCase().replace(/\s+/g, '-');
+    if (total === 1) return base + '.png';
+    var w = String(total).length;
+    return base + '-part-' + String(i + 1).padStart(w, '0') + '-of-' + total + '.png';
+  }
+
+  // ── buttons ──
+  createBtn.addEventListener('click', render);
+
+  el('clear').addEventListener('click', function () {
+    textEl.value = '';
+    el('results').hidden = true;
+    el('codes').innerHTML = '';
+    setStatus('');
+    updateCounter();
+    textEl.focus();
+  });
+
+  el('print').addEventListener('click', function () { window.print(); });
+
+  el('open-file').addEventListener('click', function () { el('file-input').click(); });
+  el('file-input').addEventListener('change', function () {
+    var file = this.files[0];
+    if (!file) return;
+    file.text().then(function (txt) {
+      textEl.value = txt;
+      updateCounter();
+      setStatus('Opened ' + file.name + '.', true);
+    });
+    this.value = '';
+  });
+
+  el('load-sample').addEventListener('click', function () {
+    textEl.value = SAMPLE;
+    updateCounter();
+    textEl.focus();
+  });
+
+  el('download-all').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    Promise.all(state.canvases.map(function (c, i) {
+      return new Promise(function (resolve) {
+        c.toBlob(function (b) { resolve({ name: fileName(i, state.canvases.length), blob: b }); }, 'image/png');
+      });
+    })).then(makeZip).then(function (zip) {
+      saveBlob(zip, TYPES[state.type].label.toLowerCase().replace(/\s+/g, '-') + '-codes.zip');
+      btn.disabled = false;
+    });
+  });
+
+  function saveBlob(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  // ── ZIP (stored: PNGs are already compressed) ──
+  var CRC_TABLE = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function makeZip(entries) {
+    var enc = new TextEncoder();
+    var now = new Date();
+    var time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    var date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    return Promise.all(entries.map(function (e) { return e.blob.arrayBuffer(); })).then(function (buffers) {
+      var parts = [], central = [], offset = 0;
+      buffers.forEach(function (ab, idx) {
+        var data = new Uint8Array(ab);
+        var name = enc.encode(entries[idx].name);
+        var crc = crc32(data);
+        var lh = new DataView(new ArrayBuffer(30));
+        lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+        lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true);
+        lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+        parts.push(lh.buffer, name, data);
+        var ch = new DataView(new ArrayBuffer(46));
+        ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+        ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true);
+        ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+        ch.setUint32(42, offset, true);
+        central.push(ch.buffer, name);
+        offset += 30 + name.length + data.length;
+      });
+      var cdSize = central.reduce(function (s, p) { return s + p.byteLength; }, 0);
+      var end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+      end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+      return new Blob(parts.concat(central, [end.buffer]), { type: 'application/zip' });
+    });
+  }
+
+  var SAMPLE = [
+    'You: Can you explain what a 301 redirect is and when I should use one?',
+    '',
+    'Assistant: A 301 redirect tells browsers and search engines that a page has moved permanently to a new address. When someone visits the old URL, the server answers with status code 301 and the new location, and the browser goes there automatically.',
+    '',
+    'Use a 301 when:',
+    '1. You move your site to a new domain, for example from a free hosting address to your own domain.',
+    '2. You change a page URL, such as renaming /services.html to /services/.',
+    '3. You merge two pages that cover the same topic into one.',
+    '',
+    'Search engines pass most of the ranking value from the old URL to the new one, so a 301 protects the traffic you already have. A 302 redirect, by contrast, means the move is temporary, and search engines keep the old URL in their index.',
+    '',
+    'You: How long should I keep the redirect in place?',
+    '',
+    'Assistant: Keep it for at least a year, and ideally for good. Old links on other websites, bookmarks and emails will keep pointing at the old address for years. If you remove the redirect, those visitors land on an error page and the ranking value those links carried is lost.',
+    '',
+    'You: Will my rankings drop after the move?',
+    '',
+    'Assistant: It is normal to see a small dip for two to four weeks while search engines crawl the new URLs and swap them in. To keep it short:',
+    '- Update the canonical tag on every page to the new URL.',
+    '- Submit a new sitemap that lists only the new URLs.',
+    '- Add the new domain to Search Console and use its change of address tool if it is available.',
+    '- Update links you control, such as your social profiles and articles you have written.',
+    '',
+    'If the content stays the same and the redirects are in place, rankings usually recover fully and the new address takes over.',
+    '',
+    'You: Got it, that is clear.',
+    '',
+    'Assistant: Good luck with the move! 🚀'
+  ].join('\n');
+
+  // ── engine loading ──
+  function engineReady() {
+    createBtn.disabled = false;
+    createBtn.textContent = 'Create barcodes';
+  }
+  var engine = el('bwip-script');
+  if (window.bwipjs) engineReady();
+  else {
+    engine.addEventListener('load', function () { window.bwipjs ? engineReady() : engineFailed(); });
+    engine.addEventListener('error', engineFailed);
+  }
+  function engineFailed() {
+    createBtn.textContent = 'Barcode engine unavailable';
+    setStatus('The barcode engine could not load. Check your internet connection and reload the page.');
+  }
+
+  refreshSettings();
+})();
+</script>
+</body>
+</html>
